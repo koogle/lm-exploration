@@ -15,7 +15,7 @@ class SingleLinePredictionTests(unittest.TestCase):
         [[program]] = fim_tasks._single_line_predictions([["    y = x + 1"]], [DOC])
         self.assertEqual(program, "def f(x):\n    y = x + 1\n    return y\n")
         namespace = {}
-        exec(program, namespace)
+        exec(program, namespace)  # noqa: S102 -- executes synthetic test snippet
         self.assertEqual(namespace["f"](1), 2)
 
 

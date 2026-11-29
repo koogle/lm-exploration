@@ -131,11 +131,25 @@ class ScoreTests(unittest.TestCase):
                 "algorithm": {"name": "off_policy/awr"},
                 "trajectories": {"source": "file", "data": "teacher"},
             },
+            {
+                "stable_reinforce": {"top_k": 0, "sampler_kl_coef": 0.1},
+                "algorithm": {"name": "off_policy/distill"},
+                "trajectories": {"source": "scored", "data": "teacher"},
+            },
         ):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 Settings.from_dict(values)
         # The sampler KL alone does not need temperature 1.
         Settings.from_dict({"stable_reinforce": {"top_k": 0}, "rollouts": {"temperature": 0.7}})
+
+    def test_sampler_kl_clamps_extreme_delta_without_overflow(self):
+        learner = torch.tensor([[0.0]], requires_grad=True)
+        sampler = torch.tensor([[-200.0]])
+        mask = torch.ones(1, 1)
+        kl = sampler_kl(learner, sampler, mask)
+        self.assertTrue(torch.isfinite(kl).all())
+        kl.sum().backward()
+        self.assertTrue(torch.isfinite(learner.grad).all())
 
 
 if __name__ == "__main__":

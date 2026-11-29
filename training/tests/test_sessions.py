@@ -120,4 +120,3 @@ class RetryTests(unittest.TestCase):
             reported = session_progress(folder)
             self.assertEqual(reported, ("reported", None))
             self.assertTrue(worth_retrying(reported, reported))
-

@@ -215,7 +215,13 @@ class RankAlignmentTests(unittest.TestCase):
             "host_name": "modal",
             "distributedInfo": {"rank": rank, "world_size": 2},
             "traceEvents": [
-                {"cat": "user_annotation", "ph": "X", "name": "ProfilerStep#6", "ts": start, "dur": 100},
+                {
+                    "cat": "user_annotation",
+                    "ph": "X",
+                    "name": "ProfilerStep#6",
+                    "ts": start,
+                    "dur": 100,
+                },
                 {"cat": "kernel", "ph": "X", "name": "work", "ts": start + 10, "dur": 60},
             ],
         }

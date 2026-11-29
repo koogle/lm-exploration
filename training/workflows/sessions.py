@@ -89,7 +89,10 @@ def run_session(command, log, report, grace=EXIT_GRACE_SECONDS, poll=10, **popen
             )
             log.flush()
             for sig, wait in ((signal.SIGTERM, 30), (signal.SIGKILL, 30)):
-                os.killpg(process.pid, sig)
+                try:
+                    os.killpg(process.pid, sig)
+                except ProcessLookupError:
+                    break
                 try:
                     process.wait(timeout=wait)
                     break

@@ -95,6 +95,20 @@ class SupervisorTests(unittest.TestCase):
         )
         self.assertEqual((result, cancelled), (None, []))
 
+    def test_cancels_remaining_calls_when_one_cancel_fails(self):
+        attempted = []
+
+        def flaky_cancel(call_id):
+            attempted.append(call_id)
+            if call_id == "fc-a":
+                raise RuntimeError("transient api error")
+
+        with self.assertRaisesRegex(RuntimeError, "Failed to cancel calls"):
+            cancel_at_deadline(
+                time.time() - 1, lambda: ["fc-a", "fc-b"], poll_seconds=0.01, cancel=flaky_cancel
+            )
+        self.assertEqual(attempted, ["fc-a", "fc-b"])
+
 
 if __name__ == "__main__":
     unittest.main()

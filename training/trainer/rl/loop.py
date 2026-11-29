@@ -384,7 +384,7 @@ def train(
             loss, stats = algorithm.loss(tokens)
             loss = loss + correction
             del logits, tokens
-            delta = (reference_logp - logp) * mask
+            delta = ((reference_logp - logp) * mask).clamp(-40.0, 40.0)
             kl = (delta.exp() - delta - 1) * mask
             if settings.kl_coef:
                 loss = loss + settings.kl_coef * (scale[:, None] * kl).sum()
@@ -518,7 +518,7 @@ def train(
             trained_answers=ranks.sum(len(trained)),
             sampled_nll=totals.pop("nll") / tokens,
             kl=totals.pop("kl") / tokens,
-            **(stable.statistics() if stable else {}),
+            **(stable.statistics(ranks) if stable else {}),
             # Every rank clips the same averaged gradients.
             grad_norm=totals.pop("grad_norm") / shares / ranks.world,
             lr=settings.optimizer.learning_rate(update - 1),
