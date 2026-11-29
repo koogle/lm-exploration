@@ -28,10 +28,53 @@ INK = "#0f172a"
 LABEL = "#334155"
 MUTED = "#64748b"
 GRID = "#e2e8f0"
+FAMILY_COLORS = {
+    "Malama": OURS,
+    "Qwen": "#2563eb",
+    "MobileLLM": "#0d9488",
+    "Gemma": "#7c3aed",
+    "OLMo": "#db2777",
+    "LFM": "#d97706",
+    "SmolLM": "#65a30d",
+}
 # Lines of the RL-step chart, one per reasoning SFT run, progressing to the final run.
 RUNS = {"v3": "SFT v3", "v4": "SFT v4", "v5": "SFT v5", "mix": "SFT v5, mixed RL"}
 RUN_COLORS = {"v3": "#94a3b8", "v4": "#5b8fb9", "v5": "#1d4e89", "mix": OURS}
 GROUP_SHADES = ("#cbd5e1", "#64748b", "#334155", "#1e293b")
+# Key Malama stages to display on the LiveCodeBench-by-size chart:
+# (model name in results.json, display label, label y-position, side, is_negative_branch)
+LCB_STAGES = (
+    ("Malama reasoning pilot", "Reasoning pilot (3.8)", 3.8, "right", False),
+    ("Malama reasoning SFT v3", "SFT v3 (8.4)", 8.4, "right", False),
+    ("Malama med/hard RL (from v3 RL)", "Med/hard RL (12.4)", 11.4, "left", True),
+    ("Malama reasoning SFT v5", "SFT v5 (12.8)", 12.1, "right", False),
+    ("Malama distill pilot (from v3 RL)", "Distill pilot (13.2)", 13.3, "left", True),
+    ("Malama reasoning SFT v4", "SFT v4 (14.0)", 13.7, "right", False),
+    ("Malama RL step 400", "SFT v3 + RL (14.1)", 15.3, "right", False),
+    ("Malama SFT v4 + RL step 400", "SFT v4 + RL (18.1)", 17.5, "right", False),
+    ("Malama SFT v5 + RL step 250", "SFT v5 + Contest RL (18.9)", 19.2, "right", False),
+    (
+        "Malama SFT v5 + RL 250 + mixed RL 400",
+        "Malama v0.0.1 — Mixed RL (19.1)",
+        21.0,
+        "right",
+        False,
+    ),
+)
+
+
+def model_family(model):
+    if model.get("ours"):
+        return "Malama"
+    name = model["name"]
+    for prefix in ("Qwen", "MobileLLM", "Gemma", "OLMo", "LFM", "SmolLM"):
+        if name.startswith(prefix):
+            return prefix
+    return "Other"
+
+
+def family_color(family):
+    return FAMILY_COLORS.get(family, OTHER)
 
 
 def axes(width=8.0, height=4.6):
@@ -53,17 +96,36 @@ def save(figure, axis, title, path):
 
 
 def by_size(models, value, ylabel, title, path, offsets=None):
-    """Score against parameters (log scale), every model labelled."""
+    """Score against parameters (log scale), colored by model family, every model labelled."""
     figure, axis = axes()
+    seen_families = []
     for model in models:
-        color = OURS if model["ours"] else OTHER
-        axis.scatter(model["params"], value(model), s=84 if model["ours"] else 46, color=color,
+        family = model_family(model)
+        if family not in seen_families:
+            seen_families.append(family)
+        color = family_color(family)
+        axis.scatter(model["params"], value(model), s=88 if model["ours"] else 52, color=color,
                      edgecolors="white", linewidths=1.5, zorder=4 if model["ours"] else 3)  # fmt: skip
         dx, dy, align = (offsets or {}).get(model["name"], (7, 0, "left"))
         axis.annotate(model["name"], (model["params"], value(model)), xytext=(dx, dy),
                       textcoords="offset points", ha=align, va="center", fontsize=8.5,
                       color=OURS if model["ours"] else LABEL,
                       fontweight="bold" if model["ours"] else "normal")  # fmt: skip
+    handles = [
+        plt.Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.5,
+            markerfacecolor=family_color(f),
+            markeredgecolor="white",
+            markeredgewidth=1.0,
+            label=f,
+        )
+        for f in seen_families
+    ]
+    axis.legend(handles=handles, frameon=False, fontsize=8.5, loc="upper right", ncols=2)
     axis.set_xscale("log")
     ticks = [0.25, 0.5, 1, 2, 4]
     axis.set_xticks(ticks, [f"{tick:g}B" for tick in ticks])
@@ -72,6 +134,147 @@ def by_size(models, value, ylabel, title, path, offsets=None):
     axis.set_xlabel("Parameters (log scale)", fontsize=9, color=MUTED)
     axis.set_ylabel(ylabel, fontsize=9, color=MUTED)
     save(figure, axis, title, path)
+
+
+def livecodebench_by_size(models, release, path):
+    """LiveCodeBench pass@1 against parameters (log scale), colored by model family,
+    showing Malama's training stages from pilot through SFT and RL to the final release."""
+    figure, axis = axes(8.8, 5.4)
+    by_name = {m["name"]: m for m in models}
+    refs = [m for m in models if not m["ours"]]
+    ref_offsets = {
+        "MobileLLM-R1.5-950M": (-8, 0, "right"),
+        "MobileLLM-R1.5-360M": (8, 0, "left"),
+        "Qwen3-0.6B": (-8, 0, "right"),
+        "Qwen3-1.7B": (8, 0, "left"),
+    }
+    for model in refs:
+        family = model_family(model)
+        color = family_color(family)
+        score = model["p1"]["all"]
+        axis.scatter(model["params"], score, s=64, color=color,
+                     edgecolors="white", linewidths=1.5, zorder=3)  # fmt: skip
+        dx, dy, align = ref_offsets.get(model["name"], (8, 0, "left"))
+        axis.annotate(f"{model['name']} ({score:.1f})", (model["params"], score),
+                      xytext=(dx, dy), textcoords="offset points", ha=align, va="center",
+                      fontsize=8.5, color=LABEL)  # fmt: skip
+
+    # Subtle vertical guide connecting Malama's stages at 0.93B.
+    stage_rows = [(by_name[name], label, y_pos, side, is_neg)
+                  for name, label, y_pos, side, is_neg in LCB_STAGES if name in by_name]  # fmt: skip
+    malama_x = stage_rows[0][0]["params"]
+    stage_scores = [row[0]["p1"]["all"] for row in stage_rows]
+    axis.plot(
+        [malama_x, malama_x],
+        [min(stage_scores), max(stage_scores)],
+        color=OURS_SOFT,
+        linewidth=1.6,
+        linestyle="-",
+        zorder=2,
+    )
+
+    final_name = stage_rows[-1][0]["name"]
+    for model, label, y_pos, side, is_neg in stage_rows:
+        score = model["p1"]["all"]
+        is_final = model["name"] == final_name
+        if is_final:
+            axis.scatter(
+                malama_x, score, s=105, color=OURS, edgecolors="white", linewidths=1.6, zorder=6
+            )
+        elif is_neg:
+            axis.scatter(
+                malama_x, score, s=46, facecolor="white", edgecolors=OURS, linewidths=1.5, zorder=5
+            )
+        else:
+            axis.scatter(
+                malama_x, score, s=46, color=OURS, edgecolors="white", linewidths=1.2, zorder=4
+            )
+
+        x_text = malama_x * (1.16 if side == "right" else 0.86)
+        align = "left" if side == "right" else "right"
+        needs_leader = abs(y_pos - score) > 0.35
+        arrow = (
+            {
+                "arrowstyle": "-",
+                "color": OURS_SOFT,
+                "lw": 0.9,
+                "shrinkA": 2,
+                "shrinkB": 4,
+                "relpos": (0.0 if side == "right" else 1.0, 0.5),
+            }
+            if needs_leader
+            else None
+        )
+        axis.annotate(
+            label,
+            xy=(malama_x, score),
+            xytext=(x_text, y_pos),
+            textcoords="data",
+            ha=align,
+            va="center",
+            fontsize=8.5 if is_final else 8.0,
+            color=OURS if is_final else (MUTED if is_neg else LABEL),
+            fontweight="bold" if is_final else "normal",
+            arrowprops=arrow,
+            zorder=7,
+        )
+
+    handles = [
+        plt.Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=7.5,
+            markerfacecolor=OURS,
+            markeredgecolor="white",
+            markeredgewidth=1.0,
+            label="Malama (0.93B stages)",
+        ),
+        plt.Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.0,
+            markerfacecolor="white",
+            markeredgecolor=OURS,
+            markeredgewidth=1.4,
+            label="Malama side experiments",
+        ),
+        plt.Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.5,
+            markerfacecolor=family_color("Qwen"),
+            markeredgecolor="white",
+            markeredgewidth=1.0,
+            label="Qwen3",
+        ),
+        plt.Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.5,
+            markerfacecolor=family_color("MobileLLM"),
+            markeredgecolor="white",
+            markeredgewidth=1.0,
+            label="MobileLLM-R1.5",
+        ),
+    ]
+    axis.legend(handles=handles, frameon=False, fontsize=8.5, loc="upper left")
+    axis.set_xscale("log")
+    ticks = [0.25, 0.5, 1, 2, 4]
+    axis.set_xticks(ticks, [f"{tick:g}B" for tick in ticks])
+    axis.minorticks_off()
+    axis.set_xlim(0.22, 4.8)
+    axis.set_ylim(2, 33.5)
+    axis.set_xlabel("Parameters (log scale)", fontsize=9, color=MUTED)
+    axis.set_ylabel("pass@1 (%)", fontsize=9, color=MUTED)
+    save(figure, axis, "LiveCodeBench v6 with thinking, by model size and training stage", path)
 
 
 def by_step(models, branches, path):
@@ -152,11 +355,7 @@ def main():
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     thinking = results["livecodebench_thinking"]["models"]
-    best = max((m for m in thinking if m["ours"]), key=lambda m: m["p1"]["all"])
-    shown = [m for m in thinking if not m["ours"]] + [{**best, "name": results["release"]}]
-    by_size(shown, lambda m: m["p1"]["all"], "pass@1 (%)",
-            "LiveCodeBench v6 with thinking, by model size", output / "livecodebench-by-size.png",
-            {"MobileLLM-R1.5-950M": (-7, 0, "right"), results["release"]: (-9, 0, "right")})  # fmt: skip
+    livecodebench_by_size(thinking, results["release"], output / "livecodebench-by-size.png")
     by_step(
         thinking,
         results["livecodebench_thinking"].get("branches", {}),
