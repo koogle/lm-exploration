@@ -45,7 +45,11 @@ def profile(deadline, batch, prompt, new, checkpoint):
         model.load_state_dict(saved["model"])
         model = model.cuda().eval()
     else:
-        model = GPT(ModelConfig(vocab_size=32768, block_size=2048)).cuda().eval()
+        from training_data.subword import EOS_TOKEN_ID
+
+        model = (
+            GPT(ModelConfig(vocab_size=32768, block_size=2048, eos_id=EOS_TOKEN_ID)).cuda().eval()
+        )
     lengths = torch.randint(prompt // 2, prompt + 1, (batch,)).tolist()
     prompts = [torch.randint(4, 32768, (n,)).tolist() for n in lengths]
     results = {"device": torch.cuda.get_device_name(), "batch": batch, "prompt": prompt}

@@ -114,6 +114,12 @@ def cancel_at_deadline(deadline_unix, calls, done=lambda: False, poll_seconds=30
         if done():
             return None
     cancelled = list(calls())
+    errors = []
     for call_id in cancelled:
-        cancel(call_id)
+        try:
+            cancel(call_id)
+        except Exception as exc:  # noqa: BLE001 -- attempt every call before reporting
+            errors.append((call_id, exc))
+    if errors:
+        raise RuntimeError(f"Failed to cancel calls: {[(c, str(e)) for c, e in errors]}")
     return cancelled

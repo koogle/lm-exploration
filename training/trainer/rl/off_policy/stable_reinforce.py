@@ -47,7 +47,7 @@ class StableReinforceSettings:
 
     def check(self, settings):
         """Refuse RL `settings` whose answers the hook cannot correct."""
-        if settings.trajectories.source == "file":
+        if settings.trajectories.source not in ("sampler", "reuse"):
             raise ValueError("StableReinforce needs answers our sampler wrote")
         if self.top_k and settings.rollouts.temperature != 1:
             raise ValueError("Score centering needs sampling at temperature 1")
@@ -72,7 +72,7 @@ def centered(logits, targets, top_ids, top_logprobs):
 def sampler_kl(learner_logprobs, sampler_logprobs, mask):
     """k3 estimate of KL(sampler ‖ learner) per masked sampled token, differentiable in
     the learner's log-probabilities: `r − 1 − log r` with `r = p / q`."""
-    delta = learner_logprobs - sampler_logprobs
+    delta = (learner_logprobs - sampler_logprobs).clamp(-40.0, 40.0)
     return (delta.exp() - 1 - delta) * mask
 
 
@@ -117,8 +117,14 @@ class StableReinforce:
         drift = sampler_kl(tokens.logp, sampled, mask)
         return self.kl_coef * (tokens.scale[:, None] * drift).sum()
 
-    def statistics(self):
+    def statistics(self, ranks=None):
         """{"sampler_mismatch": mean over the tokens since the last call}."""
-        values = {"sampler_mismatch": self.mismatch / self.recorded} if self.recorded else {}
+        totals = {"mismatch": self.mismatch, "recorded": self.recorded}
         self.mismatch, self.recorded = 0.0, 0
-        return values
+        if ranks is not None:
+            totals = ranks.sum_values(totals)
+        return (
+            {"sampler_mismatch": totals["mismatch"] / totals["recorded"]}
+            if totals["recorded"]
+            else {}
+        )

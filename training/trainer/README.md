@@ -11,12 +11,13 @@ data, loss, evaluation and exports (the interface is in the module docstring):
 | Subword GPT (10M/100M/124M) | [`subword.py`](subword.py), `torchrun -m trainer.subword` | `distributed.config.DistributedConfig` | loss targets |
 | Hybrid KDA/attention | [`../hybrid/train.py`](../hybrid/train.py), `torchrun -m model_hybrid.train` | `model_hybrid.train.RunConfig` | window tokens |
 
-[`optimizers.py`](optimizers.py) is the one optimizer: Muon for the matrices a
+[`optimizers.py`](optimizers.py) is the shared optimizer: Muon for the matrices a
 module declares `muon` and AdamW for the rest (`adamw_decay`, `adamw_no_decay`),
 from the `optimizer()` declarations of the modules that own the parameters
 ([`roles.py`](roles.py)); each group keeps a base rate and the loop applies one
-schedule factor to all of them. SFT and RL ([`sft.py`](sft.py), [`rl/`](rl/__init__.py))
-use it too, and pick the model family from the parent checkpoint's architecture
+schedule factor to all of them. Pretraining and RL ([`rl/`](rl/__init__.py))
+use it (`sft.py` uses single-GPU AdamW with `F.cross_entropy`), and SFT/RL pick
+the model family from the parent checkpoint's architecture
 ([`families.py`](families.py): `SubwordModel` in `subword.py`, `HybridModel` in
 [`../hybrid/post_train.py`](../hybrid/post_train.py)).
 

@@ -466,12 +466,20 @@ def shared_metadata_check():
     inductor_config.worker_start_method = "spawn"
     inductor_config.compile_threads = 2
     from model_hybrid import kda_wy
+
     kda_wy.install()
     torch.manual_seed(123)
     config = model.HybridConfig(
-        vocab_size=512, eos_id=EOS, block_size=256, n_layer=3,
-        n_embd=256, n_head=2, n_kv_head=1, head_dim=128,
-        layer_pattern=("kda", "kda", "full"), mtp=True,
+        vocab_size=512,
+        eos_id=EOS,
+        block_size=256,
+        n_layer=3,
+        n_embd=256,
+        n_head=2,
+        n_kv_head=1,
+        head_dim=128,
+        layer_pattern=("kda", "kda", "full"),
+        mtp=True,
     )
     initial = model.HybridLM(config).cuda()
     batches = []
@@ -493,6 +501,7 @@ def shared_metadata_check():
             compiled = torch.compile(lm)
             for index, (tokens, labels) in enumerate(batches):
                 from model_hybrid.documents import mtp_labels
+
                 lm.zero_grad(set_to_none=True)
                 with torch.autocast("cuda", dtype=torch.bfloat16):
                     losses = compiled(tokens, labels, mtp_labels(tokens, labels, EOS))
@@ -505,9 +514,16 @@ def shared_metadata_check():
                 else:
                     for actual, expected in zip(values, reference[index], strict=True):
                         torch.testing.assert_close(actual, expected, rtol=1e-3, atol=1e-4)
-                    result.append({"layout": index, "loss": loss.item(),
-                                   "max_absolute_difference": max(max_error(a, b) for a, b in
-                                                                  zip(values, reference[index], strict=True))})
+                    result.append(
+                        {
+                            "layout": index,
+                            "loss": loss.item(),
+                            "max_absolute_difference": max(
+                                max_error(a, b)
+                                for a, b in zip(values, reference[index], strict=True)
+                            ),
+                        }
+                    )
     finally:
         model.DocumentMask.share_kda_metadata = previous
     return {"gpu": torch.cuda.get_device_name(), "comparisons": result}

@@ -95,6 +95,8 @@ class RunConfig:
             raise ValueError("architecture must be 'hybrid' or 'hnet'")
         if min(self.one_loop_ranks, self.loop_start_tokens, self.context, self.gc_warmup_steps) < 0:
             raise ValueError("one_loop_ranks and loop_start_tokens must be non-negative")
+        if not 0 <= self.decay_fraction <= 1:
+            raise ValueError("decay_fraction must be in [0, 1]")
         if self.fim and (
             set(self.fim) != {"rate", "spm_rate", "sources", "seed"}
             or not 0 < self.fim["rate"] <= 1
@@ -108,6 +110,8 @@ def learning_rate_factor(config, tokens):
     """Linear warmup, constant, then linear decay to 0 over the last decay_fraction."""
     if tokens < config.warmup_tokens:
         return tokens / config.warmup_tokens
+    if config.decay_fraction == 0:
+        return 1.0
     decay_start = (1 - config.decay_fraction) * config.target_tokens
     if tokens < decay_start:
         return 1.0
@@ -722,7 +726,8 @@ class HybridFamily:
             }
         if self.model_config.looped:
             loops = self.loop_count(progress)
-            self.loop_counts.append(loops)
+            if runtime_rank()[0] == 0:
+                self.loop_counts.append(loops)
             losses = model(inputs, labels, extras.get("mtp_labels"), loops=loops)
         else:
             losses = model(inputs, labels, extras.get("mtp_labels"))

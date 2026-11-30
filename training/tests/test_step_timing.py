@@ -19,9 +19,10 @@ class StepTimingTests(unittest.TestCase):
         events = [MagicMock() for _ in range(6)]
         for event, duration in zip(events[::2], [10, 3, 4], strict=True):
             event.elapsed_time.return_value = duration
-        with patch("trainer.timing.torch.cuda.Event", side_effect=events), patch(
-            "trainer.timing.torch.cuda.synchronize"
-        ) as synchronize:
+        with (
+            patch("trainer.timing.torch.cuda.Event", side_effect=events),
+            patch("trainer.timing.torch.cuda.synchronize") as synchronize,
+        ):
             timer = StepTiming(True)
             with timer.phase("accumulate"):
                 with timer.phase("forward"):

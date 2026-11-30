@@ -110,8 +110,8 @@ def accumulate(ddp, parts, objective, world, timing=None):
     return totals
 
 
-def _split(value, size):
-    return value.split(size) if value is not None else None
+def _split(value, size, count):
+    return value.split(size) if value is not None else (None,) * count
 
 
 def check_resume(saved, family, identity, sources, torch_version):
@@ -303,7 +303,9 @@ def train(
             broadcast_buffers=False,
         )
         start_step, start_tokens = step, tokens
-        last_saved, final_checkpoint = None, None
+        same_folder = resume is not None and resume.resolve().parent == output.resolve()
+        last_saved = step if same_folder else None
+        final_checkpoint = str(resume) if same_folder else None
         heldout = None
 
         def load_heldout():
@@ -405,6 +407,9 @@ def train(
                     return {"stop": "data_exhausted"}
                 except TimeoutError:
                     return {"stop": "data_late"}
+                except Exception:
+                    data.load_state_dict(cursor)
+                    raise
                 if tokens + budget > family.target_tokens:
                     # Do not consume untrained data or exceed the token target.
                     data.load_state_dict(cursor)
@@ -447,11 +452,12 @@ def train(
             optimizer.zero_grad(set_to_none=True)
             torch.cuda.synchronize()
             compute_tick = time.monotonic()
+            x_parts = inputs.split(family.microbatch)
             parts = list(
                 zip(
-                    inputs.split(family.microbatch),
+                    x_parts,
                     labels.split(family.microbatch),
-                    *([_split(v, family.microbatch) for v in extras.values()]),
+                    *(_split(v, family.microbatch, len(x_parts)) for v in extras.values()),
                     strict=True,
                 )
             )
@@ -470,7 +476,11 @@ def train(
                     dist.all_reduce(value)
                 logged = family.log(sums, counts)
                 values = [float(norm), *(v for v in logged.values() if isinstance(v, float))]
-                if not all(math.isfinite(v) for v in values):
+                non_finite = torch.tensor(
+                    int(not all(math.isfinite(v) for v in values)), device=device
+                )
+                dist.all_reduce(non_finite, op=dist.ReduceOp.MAX)
+                if int(non_finite):
                     reason = "non_finite"
                     break
             with timing.phase("optimizer"):

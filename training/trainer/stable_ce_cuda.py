@@ -22,11 +22,17 @@ PREBUILT = Path(os.environ.get("STABLE_CE_PREBUILT", "/opt/stable_ce"))
 @functools.cache
 def extension():
     compiled_source = PREBUILT / "stable_ce.cu"
-    if compiled_source.exists() and compiled_source.read_bytes() == SOURCE.read_bytes():
-        spec = importlib.util.spec_from_file_location("stable_ce", PREBUILT / "stable_ce.so")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+    compiled_binary = PREBUILT / "stable_ce.so"
+    if (
+        compiled_source.exists()
+        and compiled_binary.exists()
+        and compiled_source.read_bytes() == SOURCE.read_bytes()
+    ):
+        spec = importlib.util.spec_from_file_location("stable_ce", compiled_binary)
+        if spec is not None and spec.loader is not None:
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
     from torch.utils.cpp_extension import load
 
     return load(name="stable_ce", sources=[str(SOURCE)], extra_cuda_cflags=["-O3"])

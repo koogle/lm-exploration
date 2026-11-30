@@ -142,9 +142,10 @@ def run_ranks(world, target, *args):
 
     import torch.multiprocessing as mp
 
-    result = Path(tempfile.mkdtemp()) / "rank0.json"
-    mp.spawn(_rank, args=(world, target, args, str(result)), nprocs=world, join=True)
-    return json.loads(result.read_text())
+    with tempfile.TemporaryDirectory() as directory:
+        result = Path(directory) / "rank0.json"
+        mp.spawn(_rank, args=(world, target, args, str(result)), nprocs=world, join=True)
+        return json.loads(result.read_text())
 
 
 def _rank(rank, world, target, args, result):

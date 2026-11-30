@@ -195,9 +195,12 @@ def _hunks(patch, paths, added_only):
         if line.startswith("+++ "):
             path = line[4:].removeprefix("b/")
             current = path if path in paths else None
-        elif current and not line.startswith(("---", "diff ", "index ", "@@")):
-            if not added_only or line.startswith("+"):
-                out.append(line[1:])
+        elif (
+            current
+            and not line.startswith(("---", "diff ", "index ", "@@"))
+            and (not added_only or line.startswith("+"))
+        ):
+            out.append(line[1:])
     return out
 
 
