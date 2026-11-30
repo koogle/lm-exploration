@@ -19,6 +19,7 @@ A personal playground for learning about language modeling—from pretraining an
 Source-backed reading notes, walkthroughs, and research surveys ([`training/references/`](training/references/)):
 
 - [Kimi Delta Attention, step by step](training/references/kda.md) & [KV cache, step by step](training/references/kv-cache.md)
+- [Floodgates: looped multi-token speculative decoding](training/references/floodgates-2026-11-30.md)
 - [Thinking Machines Inkling 2 Mini](training/references/thinking-machines-inkling2-mini-2026-11-21.md) & [Inkling 2 Small](training/references/thinking-machines-inkling2-2026-11-07.md)
 - [Marin 535B-A23B architecture](training/references/marin-535b-architecture-2026-11-11.md)
 - [SFT task vectors after RL](training/references/sft-task-vectors-2026-11-05.md) & [Ricursive Ripple](training/references/ricursive-ripple-2026-11-05.md)

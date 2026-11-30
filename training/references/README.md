@@ -4,6 +4,10 @@ Source-backed reading notes and proposed experiments for our from-scratch models
 External results are attributed to their authors; proposals are not measured
 results or changes to the agreed training plan.
 
+- [Floodgates: self-speculative multi-token drafting for looped models — 2026-11-30](floodgates-2026-11-30.md):
+  single-loop LoRA mask-token drafting over the deep prefix cache (`arXiv:2611.33896`),
+  elastic drafting and adaptive batched verification, compared against our looped 720M
+  hybrid plan and our DFlash drafter study.
 - [Thinking Machines Inkling 2 Mini — 2026-11-21](thinking-machines-inkling2-mini-2026-11-21.md):
   a fixed three-pass looped MoE (6 / 12 / 6, closed-gate loop entry), its reported
   per-pass and monitorability findings, and a comparison with our looped hybrid and
